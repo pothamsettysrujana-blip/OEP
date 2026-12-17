@@ -811,42 +811,6 @@ def admin_stats():
         "reviews": rating,
     })
 
-# ================= DEMO PAYMENT (temporary) =================
-@app.route("/payment/demo-pay", methods=["POST"])
-@login_required("user")
-def demo_pay():
-    if os.getenv("DEMO_PAYMENT", "false").lower() != "true":
-        return fail("Demo payment is disabled", 403)
-    d = request.get_json(silent=True) or {}
-    method = d.get("method") if d.get("method") in ("UPI", "CARD", "NETBANKING") else "UPI"
-    b = query("""SELECT booking_id, total_amount, status FROM bookings
-                 WHERE booking_id=%s AND user_id=%s""",
-              (d.get("booking_id"), session["id"]), one=True)
-    if not b:
-        return fail("Booking not found", 404)
-    if b["status"] != "Pending":
-        return fail("Only pending bookings can be paid", 409)
-    if query("SELECT 1 AS x FROM payments WHERE booking_id=%s AND status='Paid'",
-             (b["booking_id"],), one=True):
-        return fail("This booking is already paid", 409)
-
-    db = get_db()
-    cur = db.cursor()
-    try:
-        cur.execute("""INSERT INTO payments
-                       (booking_id, razorpay_order_id, razorpay_payment_id, amount, status)
-                       VALUES (%s,%s,%s,%s,'Paid')""",
-                        (b["booking_id"], f"DEMO-{method}-ORD-{b['booking_id']}",
-                     f"DEMO-{method}-{int(time.time())}", b["total_amount"]))
-        cur.execute("UPDATE bookings SET status='Confirmed' WHERE booking_id=%s",
-                    (b["booking_id"],))
-        db.commit()
-    finally:
-        cur.close()
-        db.close()
-    return jsonify({"success": True, "booking_id": b["booking_id"],
-                    "message": "Demo payment successful, booking confirmed"})
-
 # ================= FORGOT PASSWORD =================
 def start_reset(role):
     data = request.get_json(silent=True) or {}
@@ -911,7 +875,15 @@ def admin_forgot():
 def admin_reset():
     return finish_reset("admin")
 
+from werkzeug.exceptions import HTTPException
 
+
+@app.errorhandler(Exception)
+def handle_error(e):
+    if isinstance(e, HTTPException):
+        return fail(e.description, e.code)
+    app.logger.exception(e)
+    return fail("Something went wrong on the server", 500)
 
 
 
@@ -923,4 +895,4 @@ def admin_reset():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=os.getenv("FLASK_DEBUG", "false").lower() == "true")

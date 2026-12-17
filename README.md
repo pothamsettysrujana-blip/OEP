@@ -16,7 +16,7 @@ React (Vite), Flask, MySQL, Razorpay, ReportLab, Bcrypt
 ## Setup
 
 ### 1. Database
-Run `data.sql` in MySQL Workbench.
+Run `OEP.sql` in MySQL Workbench.
 
 ### 2. Backend
     python -m venv venv
@@ -39,5 +39,5 @@ Card 4100 2800 0000 1007, any future expiry, any CVV. UPI: success@razorpay.
     app.py        Flask API (auth, bookings, payments, admin)
     cmail.py      Email sending
     otp.py        OTP generator
-    data.sql      Database schema and sample data
+    OEP.sql      Database schema and sample data
     Frontend/     React app
